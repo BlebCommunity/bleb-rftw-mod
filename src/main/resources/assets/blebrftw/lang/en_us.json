@@ -1,0 +1,13 @@
+{
+  "itemGroup.blebrftw": "Example Mod Tab",
+  "block.blebrftw.example_block": "Example Block",
+  "item.blebrftw.example_item": "Example Item",
+
+  "blebrftw.configuration.title": "Bleb RFTW Configs",
+  "blebrftw.configuration.section.blebrftw.common.toml": "Bleb RFTW Configs",
+  "blebrftw.configuration.section.blebrftw.common.toml.title": "Bleb RFTW Configs",
+  "blebrftw.configuration.items": "Item List",
+  "blebrftw.configuration.logDirtBlock": "Log Dirt Block",
+  "blebrftw.configuration.magicNumberIntroduction": "Magic Number Text",
+  "blebrftw.configuration.magicNumber": "Magic Number"
+}
