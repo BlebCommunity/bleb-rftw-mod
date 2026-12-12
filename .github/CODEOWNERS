@@ -1,0 +1,9 @@
+# Gradle
+/build.gradle* @iinterp @ktrav215 @Silentspy668
+/settings.gradle* @iinterp @ktrav215 @Silentspy668
+/gradle.properties @iinterp @ktrav215 @Silentspy668
+/gradle/ @iinterp @ktrav215 @Silentspy668
+/gradlew @iinterp @ktrav215 @Silentspy668
+
+# GitHub configuration (last to ensure this takes precedence over anything else)
+/.github/ @iinterp @ktrav215 @Silentspy668
