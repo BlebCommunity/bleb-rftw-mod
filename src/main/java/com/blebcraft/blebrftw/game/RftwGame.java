@@ -16,16 +16,42 @@ public final class RftwGame {
         this.manager.setDirty();
     }
     
+    // Properties
+    
+    private GameState state = GameState.PREPARING;
+    
+    public GameState getState() {
+        return this.state;
+    }
+    
+    public boolean advanceState(GameState nextState) {
+        if (this.state == nextState) {
+            return false;
+        } else if (this.state.after(nextState)) {
+            throw new IllegalArgumentException("Cannot transition to state %s from %s.".formatted(nextState, this.state));
+        }
+        
+        this.state = nextState;
+        this.setDirty();
+        return true;
+    }
+    
     // NBT
     
     @NotNull
     @Contract("_,_,_->new")
     public static RftwGame load(CompoundTag tag, HolderLookup.Provider provider, GameManager manager) {
-        return new RftwGame(manager);
+        var game = new RftwGame(manager);
+        
+        game.state = GameState.valueOf(tag.getString("State"));
+        
+        return game;
     }
     
     @NotNull
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+        tag.putString("State", this.state.name());
+        
         return tag;
     }
 }
