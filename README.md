@@ -26,11 +26,10 @@ For the latest license text, refer to the mapping file itself, or the reference 
 
 ## Contributing
 
-- **Never** push directly to `main` - we do not have access to branch protection/rulesets, so you will have to enforce this yourself.
-- Always create a branch from `main` for new code, ideally beginning with `<your-name>/` (or an abbreviation/nickname) to avoid conflicting branch names.
+- **Never** push directly to `main`, instead create a branch from `main` for new code, ideally beginning with `<your-name>/` (or an abbreviation/nickname) to avoid conflicting branch names.
 - When you push your branch, you can create a Pull Request (PR) for it.
   Make sure the name of the PR is descriptive and useful.
-  A CI workflow will run your code and ensure it builds, saving an artifact on the workflow with the result for 15 days.
+  A CI workflow will run your code and ensure it builds, saving an artifact on the workflow with the result.
 - If the PR is successfully building, it is recommended to ask someone else to review your PR.
 - Once your PR is done you can Squash and Merge it into `main`.
   Keep the generated title for the squashed commit containing the name and number of the PR.
