@@ -36,3 +36,8 @@ For the latest license text, refer to the mapping file itself, or the reference 
   After the merge, GitHub should automatically delete your feature branch for you to keep the open branches tidy.
 
 This will help us keep a clean `main` branch with consistent commit names tied to the larger PRs, and avoid commits that don't build or are untidy.
+
+## AI Use Policy
+The creation of Bleb RFTW will be 100% person-led and person contributed, where generative AI (LLMs, autonomous coding agents, etc.) is NOT writing our code. Do not use AI agents to develop code for our project, we won't accept it and we will immediately remove you from the project. There is a very narrow exception where you may engage in local review and troubleshooting (i.e. read only), asking isolated questions where you are the one processing feedback, manually rewriting, auditing, and submitting your code for review by our coding team and approval by our core code admin team.
+
+Very simply, do not use AI to write your code.
