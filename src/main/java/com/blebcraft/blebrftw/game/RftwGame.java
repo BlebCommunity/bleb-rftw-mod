@@ -1,5 +1,6 @@
 package com.blebcraft.blebrftw.game;
 
+import com.blebcraft.blebrftw.game.wool.WoolMonument;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import org.jetbrains.annotations.Contract;
@@ -7,6 +8,7 @@ import org.jetbrains.annotations.NotNull;
 
 public final class RftwGame {
     private final GameManager manager;
+    private WoolMonument woolMonument;
     
     RftwGame(GameManager manager) {
         this.manager = manager;
@@ -31,6 +33,12 @@ public final class RftwGame {
             throw new IllegalArgumentException("Cannot transition to state %s from %s.".formatted(nextState, this.state));
         }
         
+        if (nextState == GameState.ACTIVE) {
+            this.woolMonument = new WoolMonument.Builder(this).build();
+        } else {
+            this.woolMonument = null;
+        }
+        
         this.state = nextState;
         this.setDirty();
         return true;
@@ -44,6 +52,9 @@ public final class RftwGame {
         var game = new RftwGame(manager);
         
         game.state = GameState.valueOf(tag.getString("State"));
+        if (tag.contains("Monument", CompoundTag.TAG_COMPOUND)) {
+            game.woolMonument = WoolMonument.load(tag.getCompound("Monument"), provider, game);
+        }
         
         return game;
     }
@@ -51,6 +62,10 @@ public final class RftwGame {
     @NotNull
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         tag.putString("State", this.state.name());
+        
+        if (this.woolMonument != null) {
+            tag.put("Monument", this.woolMonument.save(new CompoundTag(), provider));
+        }
         
         return tag;
     }
