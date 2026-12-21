@@ -1,45 +1,43 @@
 package com.blebcraft.blebrftw.game.wool;
 
-import com.blebcraft.blebrftw.game.GameManager;
-import com.blebcraft.blebrftw.game.GameState;
 import com.blebcraft.blebrftw.game.RftwGame;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.server.MinecraftServer;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 public final class WoolMonument {
     private final RftwGame game;
     
-    private final WoolCarryMode carryMode;
     private final ImmutableList<Wool> wools;
     private final ImmutableMap<DyeColor, Wool> woolsByColor;
     
     private WoolMonument(
             @NotNull RftwGame game,
-            @NotNull WoolCarryMode carryMode,
             @NotNull ImmutableList<Wool> wools) {
         this.game = game;
-        this.carryMode = carryMode;
         this.wools = ImmutableList.copyOf(wools);
         this.woolsByColor = this.wools.stream().collect(ImmutableMap.toImmutableMap(w -> w.color, w -> w));
     }
@@ -142,7 +140,7 @@ public final class WoolMonument {
                 return false;
             }
             case AVAILABLE, CARRIED, DROPPED -> {
-                if (carryMode.singleCarrier) {
+                if (this.game.options().woolRule().mode().singleCarrier) {
                     if (wool.carryingPlayerUuids.contains(playerUuid)) {
                         return true;
                     } else if (!wool.carryingPlayerUuids.isEmpty()) {
@@ -198,7 +196,7 @@ public final class WoolMonument {
                 }
                 
                 if (wool.carryingPlayerUuids.isEmpty()) {
-                    wool.state = carryMode.stateOnNoCarriers;
+                    wool.state = this.game.options().woolRule().mode().stateOnNoCarriers;
                 }
                 game.setDirty();
                 return true;
@@ -251,121 +249,101 @@ public final class WoolMonument {
     @NotNull
     @Contract("_,_,_->new")
     public static WoolMonument load(CompoundTag tag, HolderLookup.Provider provider, RftwGame game) {
-        var carryMode = WoolCarryMode.valueOf(tag.getString("CarryMode"));
+        var ops = RegistryOps.create(NbtOps.INSTANCE, provider);
         
-        var wools = tag.getList("Wools", ListTag.TAG_COMPOUND)
-                       .stream().map(t -> Wool.load((CompoundTag) t)).collect(ImmutableList.toImmutableList());
+        var wools = Wool.LIST_CODEC.parse(ops, tag.getList("Wools", ListTag.TAG_COMPOUND)).getOrThrow();
         
-        return new WoolMonument(game, carryMode, wools);
+        return new WoolMonument(game, wools);
     }
     
     @NotNull
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
-        tag.putString("CarryMode", this.carryMode.name());
+        var ops = RegistryOps.create(NbtOps.INSTANCE, provider);
         
-        var woolsTag = new ListTag();
-        for (var wool : this.wools) {
-            woolsTag.add(wool.save());
-        }
-        
-        tag.put("Wools", woolsTag);
+        tag.put("Wools", Wool.LIST_CODEC.encodeStart(ops, this.wools).getOrThrow());
         
         return tag;
     }
     
     private static final class Wool {
-        public final DyeColor color;
-        public final GlobalPos spawnPos;
-        public final GlobalPos monumentPos;
+        public static final Codec<Wool> CODEC = RecordCodecBuilder.create(instance ->
+                instance.group(
+                                DyeColor.CODEC.fieldOf("Color").forGetter(w -> w.color),
+                                GlobalPos.CODEC.fieldOf("SpawnPos").forGetter(w -> w.spawnPos),
+                                GlobalPos.CODEC.fieldOf("MonumentPos").forGetter(w -> w.monumentPos),
+                                WoolState.CODEC.fieldOf("State").forGetter(w -> w.state),
+                                UUIDUtil.CODEC.optionalFieldOf("Unlocked").forGetter(w -> Optional.ofNullable(w.unlockedPlayerUuid)),
+                                UUIDUtil.CODEC_SET.fieldOf("Carrying").forGetter(w -> w.carryingPlayerUuids),
+                                UUIDUtil.CODEC.optionalFieldOf("Submitted").forGetter(w -> Optional.ofNullable(w.submittedPlayerUuid)))
+                        .apply(instance, Wool::new));
         
-        public @NotNull WoolState state = WoolState.DISABLED;
+        public static final Codec<ImmutableList<Wool>> LIST_CODEC = CODEC.listOf().xmap(ImmutableList::copyOf, Function.identity());
+        
+        public final @NotNull DyeColor color;
+        public final @NotNull GlobalPos spawnPos;
+        public final @NotNull GlobalPos monumentPos;
+        
+        public @NotNull WoolState state;
         public @Nullable UUID unlockedPlayerUuid;
-        public final @NotNull Set<UUID> carryingPlayerUuids = new HashSet<>();
+        public final @NotNull Set<UUID> carryingPlayerUuids;
         public @Nullable UUID submittedPlayerUuid;
         
         public Wool(@NotNull DyeColor color, @NotNull GlobalPos spawnPos, @NotNull GlobalPos monumentPos) {
             this.color = color;
             this.spawnPos = spawnPos;
             this.monumentPos = monumentPos;
+            
+            this.state = WoolState.DISABLED;
+            this.carryingPlayerUuids = new HashSet<>();
         }
         
-        @NotNull
-        @Contract(value = "_->new", pure = true)
-        public static Wool load(@NotNull CompoundTag tag) {
-            var color = DyeColor.valueOf(tag.getString("Color"));
-            var spawnPos = GlobalPos.CODEC.parse(NbtOps.INSTANCE, tag.get("SpawnPos")).getOrThrow();
-            var monumentPos = GlobalPos.CODEC.parse(NbtOps.INSTANCE, tag.get("MonumentPos")).getOrThrow();
-            
-            var wool = new Wool(color, spawnPos, monumentPos);
-            wool.state = WoolState.valueOf(tag.getString("State"));
-            
-            var playersTag = tag.getCompound("Players");
-            wool.unlockedPlayerUuid = playersTag.contains("Unlocked") ? playersTag.getUUID("Unlocked") : null;
-            if (playersTag.contains("Carrying")) {
-                var carryingPlayerUuids = playersTag.getList("Carrying", ListTag.TAG_INT_ARRAY)
-                                               .stream()
-                                               .map(NbtUtils::loadUUID)
-                                               .toList();
-                wool.carryingPlayerUuids.addAll(carryingPlayerUuids);
-            }
-            wool.submittedPlayerUuid = playersTag.contains("Submitted") ? playersTag.getUUID("Submitted") : null;
-            
-            return wool;
-        }
-        
-        @NotNull
-        @Contract(value = "->new", pure = true)
-        public CompoundTag save() {
-            var tag = new CompoundTag();
-            tag.putString("Color", this.color.name());
-            GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, this.spawnPos).ifSuccess(t -> tag.put("SpawnPos", t));
-            GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, this.monumentPos).ifSuccess(t -> tag.put("MonumentPos", t));
-            tag.putString("State", this.state.name());
-            
-            var playersTag = new CompoundTag();
-            if (this.unlockedPlayerUuid != null) {
-                playersTag.putUUID("Unlocked", this.unlockedPlayerUuid);
-            }
-            if (!this.carryingPlayerUuids.isEmpty()) {
-                var carryingPlayersTag = new ListTag();
-                this.carryingPlayerUuids.forEach(u -> carryingPlayersTag.add(NbtUtils.createUUID(u)));
-                playersTag.put("Carrying", carryingPlayersTag);
-            }
-            if (this.submittedPlayerUuid != null) {
-                playersTag.putUUID("Submitted", this.submittedPlayerUuid);
-            }
-            
-            tag.put("Players", playersTag);
-            return tag;
+        private Wool(
+                @NotNull DyeColor color,
+                @NotNull GlobalPos spawnPos,
+                @NotNull GlobalPos monumentPos,
+                @NotNull WoolState state,
+                @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
+                @NotNull Optional<UUID> unlockedPlayerUuid,
+                @NotNull Set<UUID> carryingPlayerUuids,
+                @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
+                @NotNull Optional<UUID> submittedPlayerUuid) {
+            this.color = color;
+            this.spawnPos = spawnPos;
+            this.monumentPos = monumentPos;
+            this.state = state;
+            this.unlockedPlayerUuid = unlockedPlayerUuid.orElse(null);
+            this.carryingPlayerUuids = carryingPlayerUuids;
+            this.submittedPlayerUuid = submittedPlayerUuid.orElse(null);
         }
     }
     
-    private enum WoolState {
+    enum WoolState implements StringRepresentable {
         // The wool cannot be interacted with
-        DISABLED,
+        DISABLED("disabled"),
         // The wool has not yet been reached
-        LOCKED,
+        LOCKED("locked"),
         // The wool has been reached and is at its spawn
-        AVAILABLE,
+        AVAILABLE("available"),
         // The wool is being carried by at least one player
-        CARRIED,
+        CARRIED("carried"),
         // The wool has been dropped and is in the world
-        DROPPED,
+        DROPPED("dropped"),
         // The wool has been submitted to the monument
-        SUBMITTED,
-    }
-    
-    public enum WoolCarryMode {
-        ONE_WOOL_DROPPED(true, WoolState.DROPPED),
-        ONE_WOOL_RESPAWNS(true, WoolState.AVAILABLE),
-        MANY_WOOL(false, WoolState.AVAILABLE);
+        SUBMITTED("submitted");
         
-        private final boolean singleCarrier;
-        private final WoolState stateOnNoCarriers;
+        public static final StringRepresentableCodec<WoolState> CODEC = StringRepresentable.fromEnum(WoolState::values);
         
-        WoolCarryMode(boolean singleCarrier, @NotNull WoolState stateOnNoCarriers) {
-            this.singleCarrier = singleCarrier;
-            this.stateOnNoCarriers = stateOnNoCarriers;
+        private final String name;
+        
+        WoolState(@NotNull String name) {
+            this.name = name;
+        }
+        
+        @NotNull
+        @Override
+        @Contract(pure = true)
+        public String getSerializedName() {
+            return this.name;
         }
     }
     
@@ -387,7 +365,7 @@ public final class WoolMonument {
                     new GlobalPos(Level.OVERWORLD, new BlockPos(0, 60, 0)),
                     new GlobalPos(Level.OVERWORLD, new BlockPos(15, 60, 15)));
             
-            return new WoolMonument(game, WoolCarryMode.ONE_WOOL_RESPAWNS, ImmutableList.of(exampleWool));
+            return new WoolMonument(game, ImmutableList.of(exampleWool));
         }
     }
 }

@@ -7,6 +7,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 
@@ -27,12 +28,12 @@ public final class GameManager extends SavedData {
     }
     
     @NotNull
-    public synchronized RftwGame createGame(MinecraftServer server) {
+    public synchronized RftwGame createGame(MinecraftServer server, @Nullable GameOptions options) {
         if (this.game != null) {
             throw new IllegalStateException("Game already exists.");
         }
         
-        this.game = new RftwGame(this);
+        this.game = new RftwGame(this, options);
         this.setDirty();
         
         return this.game;

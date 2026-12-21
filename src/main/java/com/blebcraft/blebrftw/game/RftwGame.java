@@ -3,15 +3,19 @@ package com.blebcraft.blebrftw.game;
 import com.blebcraft.blebrftw.game.wool.WoolMonument;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.RegistryOps;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public final class RftwGame {
     private final GameManager manager;
-    private WoolMonument woolMonument;
+    private final GameOptions options;
     
-    RftwGame(GameManager manager) {
+    RftwGame(@NotNull GameManager manager, @Nullable GameOptions options) {
         this.manager = manager;
+        this.options = options == null ? GameOptions.createDefault() : options;
     }
     
     public void setDirty() {
@@ -21,6 +25,13 @@ public final class RftwGame {
     // Properties
     
     private GameState state = GameState.PREPARING;
+    private WoolMonument woolMonument;
+    
+    @NotNull
+    @Contract(pure = true)
+    public GameOptions options() {
+        return options;
+    }
     
     public GameState getState() {
         return this.state;
@@ -48,8 +59,12 @@ public final class RftwGame {
     
     @NotNull
     @Contract("_,_,_->new")
-    public static RftwGame load(CompoundTag tag, HolderLookup.Provider provider, GameManager manager) {
-        var game = new RftwGame(manager);
+    public static RftwGame load(CompoundTag tag, HolderLookup.Provider provider, @NotNull GameManager manager) {
+        var ops = RegistryOps.create(NbtOps.INSTANCE, provider);
+        
+        var options = GameOptions.CODEC.parse(ops, tag.get("Options")).getOrThrow();
+        
+        var game = new RftwGame(manager, options);
         
         game.state = GameState.valueOf(tag.getString("State"));
         if (tag.contains("Monument", CompoundTag.TAG_COMPOUND)) {
@@ -61,6 +76,9 @@ public final class RftwGame {
     
     @NotNull
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+        var ops = RegistryOps.create(NbtOps.INSTANCE, provider);
+        
+        tag.put("Options", GameOptions.CODEC.encodeStart(ops, this.options).getOrThrow());
         tag.putString("State", this.state.name());
         
         if (this.woolMonument != null) {

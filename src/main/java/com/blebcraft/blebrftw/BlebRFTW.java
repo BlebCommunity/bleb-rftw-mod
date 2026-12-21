@@ -1,6 +1,7 @@
 package com.blebcraft.blebrftw;
 
 import com.blebcraft.blebrftw.block.ModBlocks;
+import com.blebcraft.blebrftw.game.ModWoolRules;
 import com.blebcraft.blebrftw.item.ModCreativeTabs;
 import com.blebcraft.blebrftw.item.ModItems;
 import com.mojang.logging.LogUtils;
@@ -24,6 +25,8 @@ public class BlebRFTW {
         ModBlocks.register(modEventBus);
         ModItems.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
+        
+        ModWoolRules.register(modEventBus);
         
         Config.register(modContainer);
     }
