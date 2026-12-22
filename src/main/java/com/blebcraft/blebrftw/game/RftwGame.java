@@ -33,8 +33,17 @@ public final class RftwGame {
         return options;
     }
     
+    @NotNull
+    @Contract(pure = true)
     public GameState getState() {
         return this.state;
+    }
+    
+    // TODO: There should be 1 per team
+    @Nullable
+    @Contract(pure = true)
+    public WoolMonument getWoolMonument() {
+        return this.woolMonument;
     }
     
     public boolean advanceState(GameState nextState) {

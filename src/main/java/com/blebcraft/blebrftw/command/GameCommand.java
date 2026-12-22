@@ -2,17 +2,24 @@ package com.blebcraft.blebrftw.command;
 
 import com.blebcraft.blebrftw.game.GameManager;
 import com.blebcraft.blebrftw.game.GameState;
+import com.blebcraft.blebrftw.game.RftwGame;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.server.command.EnumArgument;
+import org.jetbrains.annotations.NotNull;
 
-import static net.minecraft.commands.Commands.LEVEL_GAMEMASTERS;
-import static net.minecraft.commands.Commands.literal;
+import java.util.Optional;
+
+import static net.minecraft.commands.Commands.*;
 
 public class GameCommand {
+    private static final SimpleCommandExceptionType ERROR_NO_GAME = new SimpleCommandExceptionType(
+            Component.literal("Game is not currently running"));
+    
     // TODO: These could have requires(game does (not) exist) but would involve resyncing tab completion
     public static LiteralArgumentBuilder<CommandSourceStack> create() {
         return literal("game")
@@ -21,8 +28,26 @@ public class GameCommand {
                 .then(literal("destroy").executes(GameCommand::destroyGame))
                 .then(literal("state")
                         .executes(GameCommand::getState)
-                        .then(Commands.argument("state", EnumArgument.enumArgument(GameState.class))
-                                      .executes(GameCommand::advanceState)));
+                        .then(argument("state", EnumArgument.enumArgument(GameState.class))
+                                .executes(GameCommand::advanceState)))
+                .then(GameWoolCommand.create());
+    }
+    
+    @NotNull
+    static Optional<RftwGame> getGame(CommandContext<CommandSourceStack> ctx) {
+        return GameManager.get(ctx.getSource().getServer()).getGame();
+    }
+    
+    @NotNull
+    static RftwGame getGameOrFail(CommandContext<CommandSourceStack> ctx)
+            throws CommandSyntaxException {
+        var game = GameManager.get(ctx.getSource().getServer()).getGame();
+        
+        if (game.isPresent()) {
+            return game.get();
+        }
+        
+        throw ERROR_NO_GAME.create();
     }
     
     private static int createGame(CommandContext<CommandSourceStack> ctx) {
@@ -75,22 +100,14 @@ public class GameCommand {
         return 1;
     }
     
-    private static int advanceState(CommandContext<CommandSourceStack> ctx) {
+    private static int advanceState(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         var source = ctx.getSource();
-        var server = source.getServer();
+        var game = getGameOrFail(ctx);
         
-        var manager = GameManager.get(server);
-        var game = manager.getGame();
-        
-        if (game.isEmpty()) {
-            source.sendFailure(Component.literal("Game is currently not running"));
-            return 0;
-        };
+        var nextState = ctx.getArgument("state", GameState.class);
         
         try {
-            var nextState = ctx.getArgument("state", GameState.class);
-            
-            game.get().advanceState(nextState);
+            game.advanceState(nextState);
             
             source.sendSuccess(() -> Component.literal("Advanced game state to " + nextState.name()), true);
             

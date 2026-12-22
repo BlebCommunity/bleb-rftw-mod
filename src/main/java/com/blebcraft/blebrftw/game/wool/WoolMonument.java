@@ -5,6 +5,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
@@ -12,6 +13,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
@@ -33,28 +35,64 @@ public final class WoolMonument {
     
     private final ImmutableList<Wool> wools;
     private final ImmutableMap<DyeColor, Wool> woolsByColor;
+    private final ImmutableMap<GlobalPos, Wool> woolsBySpawnPos;
+    private final ImmutableMap<GlobalPos, Wool> woolsByMonumentPos;
     
     private WoolMonument(
             @NotNull RftwGame game,
             @NotNull ImmutableList<Wool> wools) {
         this.game = game;
         this.wools = ImmutableList.copyOf(wools);
-        this.woolsByColor = this.wools.stream().collect(ImmutableMap.toImmutableMap(w -> w.color, w -> w));
+        this.woolsByColor = this.wools.stream().collect(ImmutableMap.toImmutableMap(w -> w.color, Function.identity()));
+        this.woolsBySpawnPos = this.wools.stream().collect(ImmutableMap.toImmutableMap(w -> w.spawnPos, Function.identity()));
+        this.woolsByMonumentPos = this.wools.stream().collect(ImmutableMap.toImmutableMap(w -> w.monumentPos, Function.identity()));
     }
     
     // Getters
     
     @NotNull
-    @Contract(value = "->new", pure = true)
+    @Contract(pure = true)
     public Stream<DyeColor> getColors() {
         return wools.stream().map(w -> w.color);
     }
     
+    @NotNull
+    @Contract(pure = true)
+    public Stream<DyeColor> getEnabledColors() {
+        return wools.stream().filter(w -> w.state != WoolState.DISABLED).map(w -> w.color);
+    }
+    
+    /**
+     * @return if color is recognized
+     */
     @Contract(pure = true)
     public boolean hasColor(@NotNull DyeColor color) {
         return this.woolsByColor.containsKey(color);
     }
     
+    @Contract(pure = true)
+    public boolean isEnabled(@NotNull DyeColor color) {
+        var wool = this.woolsByColor.get(color);
+        return wool != null && wool.state != WoolState.DISABLED;
+    }
+    
+    @NotNull
+    public Component describeState(@NotNull DyeColor color) {
+        var wool = getWool(color);
+        
+        return switch (wool.state) {
+            case DISABLED -> Component.literal("Disabled").withStyle(ChatFormatting.DARK_RED);
+            case LOCKED -> Component.literal("Locked").withStyle(ChatFormatting.RED);
+            case AVAILABLE -> Component.literal("Available").withStyle(ChatFormatting.WHITE);
+            case CARRIED -> Component.literal("Carried").withStyle(ChatFormatting.YELLOW);
+            case DROPPED -> Component.literal("Dropped").withStyle(ChatFormatting.GRAY);
+            case SUBMITTED -> Component.literal("Submitted").withStyle(ChatFormatting.GREEN);
+        };
+    }
+    
+    /**
+     * @throws IllegalArgumentException if color is not recognized
+     */
     @Contract(pure = true)
     public boolean isCarrying(@NotNull DyeColor color, @NotNull ServerPlayer player) {
         return getWool(color).carryingPlayerUuids.contains(player.getUUID());
@@ -67,6 +105,41 @@ public final class WoolMonument {
         return this.wools.stream().anyMatch(w -> w.carryingPlayerUuids.contains(playerUuid));
     }
     
+    /**
+     * @throws IllegalArgumentException if color is not recognized
+     */
+    @NotNull
+    @Contract(pure = true)
+    public GlobalPos getSpawnPos(@NotNull DyeColor color) {
+        return getWool(color).spawnPos;
+    }
+    
+    @Nullable
+    @Contract(pure = true)
+    public DyeColor getColorAtSpawnPos(@NotNull GlobalPos pos) {
+        var wool = this.woolsBySpawnPos.get(pos);
+        return wool == null ? null : wool.color;
+    }
+    
+    /**
+     * @throws IllegalArgumentException if color is not recognized
+     */
+    @NotNull
+    @Contract(pure = true)
+    public GlobalPos getMonumentPos(@NotNull DyeColor color) {
+        return getWool(color).monumentPos;
+    }
+    
+    @Nullable
+    @Contract(pure = true)
+    public DyeColor getColorAtMonumentPos(@NotNull GlobalPos pos) {
+        var wool = this.woolsByMonumentPos.get(pos);
+        return wool == null ? null : wool.color;
+    }
+    
+    /**
+     * @throws IllegalArgumentException if color is not recognized
+     */
     @NotNull
     @Contract(pure = true)
     private Wool getWool(@NotNull DyeColor color) {
@@ -80,6 +153,9 @@ public final class WoolMonument {
     
     // Modifiers
     
+    /**
+     * @throws IllegalArgumentException if color is not recognized
+     */
     public boolean enable(@NotNull DyeColor color) {
         var wool = getWool(color);
         
@@ -101,6 +177,9 @@ public final class WoolMonument {
         game.setDirty();
     }
     
+    /**
+     * @throws IllegalArgumentException if color is not recognized
+     */
     public boolean disable(@NotNull DyeColor color) {
         var wool = getWool(color);
         
@@ -117,6 +196,9 @@ public final class WoolMonument {
         return true;
     }
     
+    /**
+     * @throws IllegalArgumentException if color is not recognized
+     */
     public boolean unlock(@NotNull DyeColor color, @NotNull ServerPlayer player) {
         var playerUuid = player.getUUID();
         var wool = getWool(color);
@@ -131,6 +213,9 @@ public final class WoolMonument {
         return true;
     }
     
+    /**
+     * @throws IllegalArgumentException if color is not recognized
+     */
     public boolean pickup(@NotNull DyeColor color, @NotNull ServerPlayer player) {
         var playerUuid = player.getUUID();
         var wool = getWool(color);
@@ -160,6 +245,9 @@ public final class WoolMonument {
         }
     }
     
+    /**
+     * @throws IllegalArgumentException if color is not recognized
+     */
     public boolean transfer(@NotNull DyeColor color, @NotNull ServerPlayer fromPlayer, @NotNull ServerPlayer toPlayer) {
         var fromPlayerUuid = fromPlayer.getUUID();
         var toPlayerUuid = toPlayer.getUUID();
@@ -182,10 +270,23 @@ public final class WoolMonument {
         return true;
     }
     
+    /**
+     * @throws IllegalArgumentException if color is not recognized
+     */
     public boolean drop(@NotNull DyeColor color, @NotNull ServerPlayer player) {
         var playerUuid = player.getUUID();
         var wool = getWool(color);
         
+        return drop(wool, playerUuid);
+    }
+    
+    public boolean dropAll(@NotNull ServerPlayer player) {
+        var playerUuid = player.getUUID();
+        
+        return wools.stream().map(w -> drop(w, playerUuid)).reduce(false, Boolean::logicalOr);
+    }
+    
+    private boolean drop(Wool wool, UUID playerUuid) {
         switch (wool.state) {
             case DISABLED, LOCKED, SUBMITTED -> {
                 return false;
@@ -205,6 +306,9 @@ public final class WoolMonument {
         }
     }
     
+    /**
+     * @throws IllegalArgumentException if color is not recognized
+     */
     public boolean respawn(@NotNull DyeColor color) {
         var wool = getWool(color);
         
@@ -225,6 +329,9 @@ public final class WoolMonument {
         }
     }
     
+    /**
+     * @throws IllegalArgumentException if color is not recognized
+     */
     public boolean submit(@NotNull DyeColor color, @NotNull ServerPlayer player) {
         var playerUuid = player.getUUID();
         var wool = getWool(color);

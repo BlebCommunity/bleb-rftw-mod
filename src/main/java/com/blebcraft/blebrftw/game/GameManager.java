@@ -1,10 +1,14 @@
 package com.blebcraft.blebrftw.game;
 
 import com.blebcraft.blebrftw.BlebRFTW;
+import com.blebcraft.blebrftw.game.wool.WoolRule;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -21,10 +25,31 @@ public final class GameManager extends SavedData {
         this.game = null;
     }
     
-    public static GameManager get(MinecraftServer server) {
+    @NotNull
+    public static GameManager get(@NotNull MinecraftServer server) {
         return server.overworld()
                      .getDataStorage()
                      .computeIfAbsent(new Factory<>(GameManager::create, GameManager::load), DATA_ID);
+    }
+    
+    @NotNull
+    public static Optional<RftwGame> getGame(@NotNull ServerLevel level) {
+        return get(level.getServer()).getGame();
+    }
+    
+    @NotNull
+    public static Optional<RftwGame> getGame(@NotNull ServerPlayer player) {
+        return Optional.ofNullable(player.getServer()).map(GameManager::get).flatMap(GameManager::getGame);
+    }
+    
+    @NotNull
+    public static Optional<RftwGame> getGameFor(@NotNull ServerLevel level, @NotNull DeferredHolder<WoolRule, WoolRule> rule) {
+        return getGame(level).filter(game -> rule.getId().equals(RftwRegistries.WOOL_RULE_REGISTRY.getKeyOrNull(game.options().woolRule())));
+    }
+    
+    @NotNull
+    public static Optional<RftwGame> getGameFor(@NotNull ServerPlayer player, @NotNull DeferredHolder<WoolRule, WoolRule> rule) {
+        return getGame(player).filter(game -> rule.getId().equals(RftwRegistries.WOOL_RULE_REGISTRY.getKeyOrNull(game.options().woolRule())));
     }
     
     @NotNull
