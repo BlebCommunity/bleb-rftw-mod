@@ -57,6 +57,7 @@ public class GameCommand {
         var manager = GameManager.get(server);
         
         try {
+            // TODO: Should build options here overwriting defaults with args
             manager.createGame(server, null);
         } catch (IllegalStateException e) {
             source.sendFailure(Component.literal("Failed to create RFTW game: " + e.getMessage()));

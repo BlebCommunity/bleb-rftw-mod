@@ -1,6 +1,7 @@
 package com.blebcraft.blebrftw.game;
 
 import com.blebcraft.blebrftw.game.wool.WoolMonument;
+import com.google.common.base.Preconditions;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -10,8 +11,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public final class RftwGame {
-    private final GameManager manager;
-    private final GameOptions options;
+    private final @NotNull GameManager manager;
+    private final @NotNull GameOptions options;
     
     RftwGame(@NotNull GameManager manager, @Nullable GameOptions options) {
         this.manager = manager;
@@ -24,8 +25,8 @@ public final class RftwGame {
     
     // Properties
     
-    private GameState state = GameState.PREPARING;
-    private WoolMonument woolMonument;
+    private @NotNull GameState state = GameState.PREPARING;
+    private @Nullable WoolMonument woolMonument;
     
     @NotNull
     @Contract(pure = true)
@@ -46,7 +47,9 @@ public final class RftwGame {
         return this.woolMonument;
     }
     
-    public boolean advanceState(GameState nextState) {
+    public boolean advanceState(@NotNull GameState nextState) {
+        Preconditions.checkNotNull(nextState);
+        
         if (this.state == nextState) {
             return false;
         } else if (this.state.after(nextState)) {
@@ -68,7 +71,7 @@ public final class RftwGame {
     
     @NotNull
     @Contract("_,_,_->new")
-    public static RftwGame load(CompoundTag tag, HolderLookup.Provider provider, @NotNull GameManager manager) {
+    public static RftwGame load(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider provider, @NotNull GameManager manager) {
         var ops = RegistryOps.create(NbtOps.INSTANCE, provider);
         
         var options = GameOptions.CODEC.parse(ops, tag.get("Options")).getOrThrow();
@@ -84,7 +87,8 @@ public final class RftwGame {
     }
     
     @NotNull
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+    @Contract("_,_->param1")
+    public CompoundTag save(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider provider) {
         var ops = RegistryOps.create(NbtOps.INSTANCE, provider);
         
         tag.put("Options", GameOptions.CODEC.encodeStart(ops, this.options).getOrThrow());

@@ -286,7 +286,7 @@ public final class WoolMonument {
         return wools.stream().map(w -> drop(w, playerUuid)).reduce(false, Boolean::logicalOr);
     }
     
-    private boolean drop(Wool wool, UUID playerUuid) {
+    private boolean drop(@NotNull Wool wool, @NotNull UUID playerUuid) {
         switch (wool.state) {
             case DISABLED, LOCKED, SUBMITTED -> {
                 return false;
@@ -364,6 +364,7 @@ public final class WoolMonument {
     }
     
     @NotNull
+    @Contract("_,_->param1")
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         var ops = RegistryOps.create(NbtOps.INSTANCE, provider);
         
@@ -459,7 +460,7 @@ public final class WoolMonument {
     public static class Builder {
         private final RftwGame game;
         
-        public Builder(RftwGame game) {
+        public Builder(@NotNull RftwGame game) {
             this.game = game;
         }
         

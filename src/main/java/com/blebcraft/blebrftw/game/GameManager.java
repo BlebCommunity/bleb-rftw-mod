@@ -2,6 +2,7 @@ package com.blebcraft.blebrftw.game;
 
 import com.blebcraft.blebrftw.BlebRFTW;
 import com.blebcraft.blebrftw.game.wool.WoolRule;
+import com.google.common.base.Preconditions;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -15,11 +16,12 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 
+// TODO: Consider guards on some methods that check we're on the main server thread; not needed currently
 public final class GameManager extends SavedData {
     private static final String DATA_ID = BlebRFTW.MODID + "_games";
     
     // TODO: This could be a map of UUIDs to Game, instead of a single one
-    private RftwGame game;
+    private @Nullable RftwGame game;
     
     private GameManager() {
         this.game = null;
@@ -53,7 +55,9 @@ public final class GameManager extends SavedData {
     }
     
     @NotNull
-    public synchronized RftwGame createGame(MinecraftServer server, @Nullable GameOptions options) {
+    public RftwGame createGame(MinecraftServer server, @Nullable GameOptions options) {
+        Preconditions.checkNotNull(server);
+        
         if (this.game != null) {
             throw new IllegalStateException("Game already exists.");
         }
@@ -64,7 +68,9 @@ public final class GameManager extends SavedData {
         return this.game;
     }
     
-    public synchronized void destroyGame(MinecraftServer server) {
+    public void destroyGame(@NotNull MinecraftServer server) {
+        Preconditions.checkNotNull(server);
+        
         if (this.game == null) {
             throw new IllegalStateException("Game does not already exist.");
         }
@@ -74,11 +80,11 @@ public final class GameManager extends SavedData {
     }
     
     @NotNull
-    public synchronized Optional<RftwGame> getGame() {
+    public Optional<RftwGame> getGame() {
         return Optional.ofNullable(this.game);
     }
     
-    public synchronized boolean gameExists() {
+    public boolean gameExists() {
         return this.game != null;
     }
     
@@ -104,8 +110,10 @@ public final class GameManager extends SavedData {
         return manager;
     }
     
+    @NotNull
     @Override
-    public synchronized CompoundTag save(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider provider) {
+    @Contract("_,_->param1")
+    public CompoundTag save(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider provider) {
         var game = this.game;
         
         if (game != null) {

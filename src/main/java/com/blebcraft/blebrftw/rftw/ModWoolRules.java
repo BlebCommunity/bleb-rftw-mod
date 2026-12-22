@@ -17,10 +17,11 @@ public class ModWoolRules {
             () -> new WoolRule(WoolCarryMode.MANY_WOOL)
     );
     
-    public static final DeferredHolder<WoolRule, WoolRule> SINGLE = WOOL_RULES.register(
+    /*if (CarryOn is loaded) then
+    public static final DeferredHolder<WoolRule, WoolRule> CARRY_ON = WOOL_RULES.register(
             "single",
-            () -> new WoolRule(WoolCarryMode.ONE_WOOL_RESPAWNS)
-    );
+            () -> new WoolRule(WoolCarryMode.ONE_WOOL_DROPPED)
+    );*/
     
     public static void register(IEventBus bus) {
         WOOL_RULES.register(bus);

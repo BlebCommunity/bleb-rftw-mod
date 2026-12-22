@@ -8,7 +8,7 @@ public enum WoolCarryMode {
     MANY_WOOL(false, WoolMonument.WoolState.AVAILABLE);
     
     final boolean singleCarrier;
-    final WoolMonument.WoolState stateOnNoCarriers;
+    final @NotNull WoolMonument.WoolState stateOnNoCarriers;
     
     WoolCarryMode(boolean singleCarrier, @NotNull WoolMonument.WoolState stateOnNoCarriers) {
         this.singleCarrier = singleCarrier;
