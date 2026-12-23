@@ -4,6 +4,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+// TODO: Set default GameOptions here
 public class Config {
     private static final ModConfigSpec commonSpec;
     
