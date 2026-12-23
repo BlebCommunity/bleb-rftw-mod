@@ -47,6 +47,7 @@ public final class RftwGame {
         return this.woolMonument;
     }
     
+    // TODO: Consider if skipping states is valid, probably not
     public boolean advanceState(@NotNull GameState nextState) {
         Preconditions.checkNotNull(nextState);
         

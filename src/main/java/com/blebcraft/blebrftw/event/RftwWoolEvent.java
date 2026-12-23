@@ -14,7 +14,7 @@ public abstract class RftwWoolEvent extends RftwGameEvent {
     private final @NotNull WoolMonument woolMonument;
     private final @NotNull DyeColor color;
     
-    protected RftwWoolEvent(@NotNull RftwGame game, @NotNull WoolMonument woolMonument, @NotNull DyeColor color) {
+    private RftwWoolEvent(@NotNull RftwGame game, @NotNull WoolMonument woolMonument, @NotNull DyeColor color) {
         super(game);
         this.woolMonument = woolMonument;
         this.color = color;

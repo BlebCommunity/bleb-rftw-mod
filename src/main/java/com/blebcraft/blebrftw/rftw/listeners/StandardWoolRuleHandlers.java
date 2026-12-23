@@ -2,6 +2,7 @@ package com.blebcraft.blebrftw.rftw.listeners;
 
 import com.blebcraft.blebrftw.BlebRFTW;
 import com.blebcraft.blebrftw.event.RftwWoolEvent;
+import com.blebcraft.blebrftw.event.WoolInventoryEvent;
 import com.blebcraft.blebrftw.game.GameManager;
 import com.blebcraft.blebrftw.game.RftwGame;
 import com.blebcraft.blebrftw.game.wool.WoolHelper;
@@ -16,17 +17,20 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 // TODO: Actually implement stuff around items appearing in inventory correctly etc
 // TODO: Instead of purely server, have client also know some of this and not suggest breaking/placing when you shouldn't
+// TODO: Consider how tracking and blocks in world are affected when game starts/ends or player joins/leaves,
+//  or wool is disabled, as right now those are not handled
 @EventBusSubscriber(modid = BlebRFTW.MODID)
 public class StandardWoolRuleHandlers {
     @SubscribeEvent
-    public static void onWoolSpawnApproach(PlayerTickEvent.Post event) {
+    public static void onWoolSpawnApproachMarkUnlocked(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
@@ -46,7 +50,7 @@ public class StandardWoolRuleHandlers {
     }
     
     @SubscribeEvent
-    public static void onWoolBreak(BlockEvent.BreakEvent event) {
+    public static void onWoolBreakGiveItem(BlockEvent.BreakEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !(event.getPlayer() instanceof ServerPlayer player)) {
             return;
         }
@@ -67,7 +71,7 @@ public class StandardWoolRuleHandlers {
                        }
                        
                        event.setCanceled(true);
-                       if (monument.pickup(color, player)) {
+                       if (monument.isAvailableForPickup(color, player)) {
                            player.addItem(new ItemStack(event.getState().getBlock()));
                        }
                    });
@@ -107,20 +111,52 @@ public class StandardWoolRuleHandlers {
     }
     
     @SubscribeEvent
-    public static void onDeathDropWool(LivingDeathEvent event) {
+    public static void onDeathDestroyCarriedWool(LivingDropsEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
         
-        var monument = GameManager.getGameFor(player, ModWoolRules.STANDARD)
-                                  .map(RftwGame::getWoolMonument)
-                                  .orElse(null);
-        
-        if (monument == null) {
+        GameManager.getGameFor(player, ModWoolRules.STANDARD)
+                   .map(RftwGame::getWoolMonument)
+                   .ifPresent(monument -> {
+                       event.getDrops().removeIf(WoolHelper::isWool);
+                   });
+    }
+    
+    // TODO: This handles keepInventory, but fires on respawn not death, meaning the drop invocation is a bit late,
+    //  consider better ways as LivingDeathEvent doesnt account for e.g. totem and I'd rather be late than wrong for now
+    @SubscribeEvent
+    public static void onDeathDestroyCarriedWool(PlayerEvent.Clone event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !event.isWasDeath()) {
             return;
         }
         
-        monument.dropAll(player);
+        GameManager.getGameFor(player, ModWoolRules.STANDARD)
+                   .map(RftwGame::getWoolMonument)
+                   .ifPresent(monument -> {
+                       player.getInventory()
+                             .clearOrCountMatchingItems(WoolHelper::isWool, -1, player.inventoryMenu.getCraftSlots());
+                   });
+    }
+    
+    @SubscribeEvent
+    public static void onInventoryGainedPickupWool(WoolInventoryEvent.Gained event) {
+        GameManager.getGameFor(event.getPlayer(), ModWoolRules.STANDARD)
+                   .map(RftwGame::getWoolMonument)
+                   .filter(monument -> monument.hasColor(event.getColor()))
+                   .ifPresent(monument -> {
+                       monument.pickup(event.getColor(), event.getPlayer());
+                   });
+    }
+    
+    @SubscribeEvent
+    public static void onInventoryLostDropWool(WoolInventoryEvent.Lost event) {
+        GameManager.getGameFor(event.getPlayer(), ModWoolRules.STANDARD)
+                   .map(RftwGame::getWoolMonument)
+                   .filter(monument -> monument.hasColor(event.getColor()))
+                   .ifPresent(monument -> {
+                       monument.drop(event.getColor(), event.getPlayer());
+                   });
     }
     
     @SubscribeEvent
@@ -152,7 +188,7 @@ public class StandardWoolRuleHandlers {
     }
     
     @SubscribeEvent
-    public static void onWoolSubmitClearBlocks(RftwWoolEvent.Submitted event) {
+    public static void onWoolSubmitSetBlocks(RftwWoolEvent.Submitted event) {
         if (!event.isFor(ModWoolRules.STANDARD)) {
             return;
         }

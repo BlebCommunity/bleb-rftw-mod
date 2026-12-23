@@ -68,9 +68,12 @@ public class AnnouncementHandlers {
         var server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;
         
-        server.getPlayerList().broadcastSystemMessage(empty()
-                        .append(literal("%s wool respawned.".formatted(event.getColor().getSerializedName()))),
-                true);
+        // Only announce respawn if there was a separate dropped state
+        if (event.getWoolRule().mode().hasDroppedState) {
+            server.getPlayerList().broadcastSystemMessage(empty()
+                            .append(literal("%s wool respawned.".formatted(event.getColor().getSerializedName()))),
+                    true);
+        }
     }
     
     @SubscribeEvent

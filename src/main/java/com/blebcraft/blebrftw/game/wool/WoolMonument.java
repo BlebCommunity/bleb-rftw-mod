@@ -78,6 +78,19 @@ public final class WoolMonument {
         return wool != null && wool.state != WoolState.DISABLED;
     }
     
+    @Contract(pure = true)
+    public boolean isAvailableForPickup(@NotNull DyeColor color, @NotNull ServerPlayer player) {
+        var wool = this.woolsByColor.get(color);
+        if (wool == null) return false;
+        
+        return switch (wool.state) {
+            case AVAILABLE, DROPPED -> true;
+            case CARRIED -> !game.options().woolRule().mode().singleCarrier ||
+                    wool.carryingPlayerUuids.contains(player.getUUID());
+            default -> false;
+        };
+    }
+    
     @NotNull
     public Component describeState(@NotNull DyeColor color) {
         var wool = getWool(color);
@@ -310,7 +323,7 @@ public final class WoolMonument {
                 }
                 
                 if (wool.carryingPlayerUuids.isEmpty()) {
-                    wool.state = this.game.options().woolRule().mode().stateOnNoCarriers;
+                    wool.state = this.game.options().woolRule().mode().hasDroppedState ? WoolState.DROPPED : WoolState.AVAILABLE;
                 }
                 
                 game.setDirty();
@@ -446,6 +459,31 @@ public final class WoolMonument {
         }
     }
     
+    /**
+     * State machine:
+     * <ul>
+     *   <li>{@link WoolState#DISABLED} --enable--> {@link WoolState#LOCKED} (fires Enabled)</li>
+     *   <li>Any non-{@link WoolState#DISABLED} state --disable--> {@link WoolState#DISABLED} (fires Disabled)</li>
+     *   <li>{@link WoolState#LOCKED} --unlock--> {@link WoolState#AVAILABLE} (fires Unlocked)</li>
+     *
+     *   <li>{@link WoolState#AVAILABLE}/{@link WoolState#DROPPED} --pickup--> {@link WoolState#CARRIED} (fires PickedUp when not already carrier)</li>
+     *   <li>{@link WoolState#CARRIED} --pickup (not singleCarrier)--> {@link WoolState#CARRIED} (fires PickedUp when not already carrier)</li>
+     *   <li>{@link WoolState#CARRIED} --pickup (singleCarrier, is carrier)--> {@link WoolState#CARRIED}</li>
+     *
+     *   <li>{@link WoolState#CARRIED} --transfer--> {@link WoolState#CARRIED} (fires Transferred when players are different)</li>
+     *
+     *   <li>{@link WoolState#CARRIED} --drop (carriers remain)--> {@link WoolState#CARRIED} (fires Dropped)</li>
+     *   <li>{@link WoolState#CARRIED} --drop (none remain, not hasDroppedState)--> {@link WoolState#AVAILABLE} (fires Dropped and Respawned)</li>
+     *   <li>{@link WoolState#CARRIED} --drop (none remain, hasDroppedState)--> {@link WoolState#DROPPED} (fires Dropped)</li>
+     *   <li>{@link WoolState#CARRIED}/{@link WoolState#DROPPED} --respawn--> {@link WoolState#AVAILABLE} (fires Respawned)</li>
+     *   <li>{@link WoolState#AVAILABLE} --respawn--> {@link WoolState#AVAILABLE}</li>
+     *
+     *   <li>{@link WoolState#AVAILABLE}/{@link WoolState#CARRIED}/{@link WoolState#DROPPED} --submit--> {@link WoolState#SUBMITTED} (fires Submitted)</li>
+     * </ul>
+     *
+     * Listed operations (including no-op state changes) return true; unlisted operations return false.
+     * Some fired events have conditions even though the transition exists.
+     */
     enum WoolState implements StringRepresentable {
         // The wool cannot be interacted with
         DISABLED("disabled"),

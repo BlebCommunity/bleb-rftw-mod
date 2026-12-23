@@ -54,6 +54,7 @@ public final class GameManager extends SavedData {
         return getGame(player).filter(game -> rule.getId().equals(RftwRegistries.WOOL_RULE_REGISTRY.getKeyOrNull(game.options().woolRule())));
     }
     
+    // TODO: Load the required new world with the map on create
     @NotNull
     public RftwGame createGame(MinecraftServer server, @Nullable GameOptions options) {
         Preconditions.checkNotNull(server);
@@ -68,6 +69,7 @@ public final class GameManager extends SavedData {
         return this.game;
     }
     
+    // TODO: Destroy the world with the map
     public void destroyGame(@NotNull MinecraftServer server) {
         Preconditions.checkNotNull(server);
         
