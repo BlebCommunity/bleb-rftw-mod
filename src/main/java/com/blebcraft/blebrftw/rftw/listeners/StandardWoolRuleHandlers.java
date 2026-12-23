@@ -1,20 +1,25 @@
 package com.blebcraft.blebrftw.rftw.listeners;
 
 import com.blebcraft.blebrftw.BlebRFTW;
+import com.blebcraft.blebrftw.event.RftwWoolEvent;
 import com.blebcraft.blebrftw.game.GameManager;
 import com.blebcraft.blebrftw.game.RftwGame;
 import com.blebcraft.blebrftw.game.wool.WoolHelper;
 import com.blebcraft.blebrftw.rftw.ModWoolRules;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 // TODO: Actually implement stuff around items appearing in inventory correctly etc
 // TODO: Instead of purely server, have client also know some of this and not suggest breaking/placing when you shouldn't
@@ -116,5 +121,52 @@ public class StandardWoolRuleHandlers {
         }
         
         monument.dropAll(player);
+    }
+    
+    @SubscribeEvent
+    public static void onWoolEnableSetBlocks(RftwWoolEvent.Enabled event) {
+        if (!event.isFor(ModWoolRules.STANDARD)) {
+            return;
+        }
+        
+        // TODO: Instead of this, should either have server reference in GameManager, or pass it into all mutate
+        //  methods somehow; undecided so doing this for now as this is definitely not great
+        var server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        
+        setBlock(server, event.getWoolMonument().getSpawnPos(event.getColor()), WoolHelper.getWoolBlock(event.getColor()));
+        setBlock(server, event.getWoolMonument().getMonumentPos(event.getColor()), Blocks.AIR);
+    }
+    
+    @SubscribeEvent
+    public static void onWoolUnlockSetBlocks(RftwWoolEvent.Unlocked event) {
+        if (!event.isFor(ModWoolRules.STANDARD)) {
+            return;
+        }
+        
+        var server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        
+        setBlock(server, event.getWoolMonument().getSpawnPos(event.getColor()), WoolHelper.getWoolBlock(event.getColor()));
+        setBlock(server, event.getWoolMonument().getMonumentPos(event.getColor()), Blocks.AIR);
+    }
+    
+    @SubscribeEvent
+    public static void onWoolSubmitClearBlocks(RftwWoolEvent.Submitted event) {
+        if (!event.isFor(ModWoolRules.STANDARD)) {
+            return;
+        }
+        
+        var server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        
+        setBlock(server, event.getWoolMonument().getSpawnPos(event.getColor()), Blocks.AIR);
+        setBlock(server, event.getWoolMonument().getMonumentPos(event.getColor()), WoolHelper.getWoolBlock(event.getColor()));
+    }
+    
+    private static void setBlock(MinecraftServer server, GlobalPos pos, Block block) {
+        var level = server.getLevel(pos.dimension());
+        if (level != null)
+            level.setBlockAndUpdate(pos.pos(), block.defaultBlockState());
     }
 }

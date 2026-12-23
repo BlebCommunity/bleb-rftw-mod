@@ -1,5 +1,6 @@
 package com.blebcraft.blebrftw.game.wool;
 
+import com.blebcraft.blebrftw.event.RftwWoolEvent;
 import com.blebcraft.blebrftw.game.RftwGame;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
@@ -19,6 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -161,7 +163,9 @@ public final class WoolMonument {
         
         if (wool.state == WoolState.DISABLED) {
             wool.state = WoolState.LOCKED;
+            
             game.setDirty();
+            NeoForge.EVENT_BUS.post(new RftwWoolEvent.Enabled(this.game, this, wool.color));
             return true;
         }
         
@@ -173,8 +177,11 @@ public final class WoolMonument {
             return;
         }
         
-        wools.stream().filter(w -> w.state == WoolState.DISABLED).forEach(w -> w.state = WoolState.LOCKED);
+        var disabledWools = wools.stream().filter(w -> w.state == WoolState.DISABLED).toList();
+        disabledWools.forEach(w -> w.state = WoolState.LOCKED);
+        
         game.setDirty();
+        disabledWools.forEach(w -> NeoForge.EVENT_BUS.post(new RftwWoolEvent.Enabled(this.game, this, w.color)));
     }
     
     /**
@@ -191,8 +198,9 @@ public final class WoolMonument {
         wool.unlockedPlayerUuid = null;
         wool.carryingPlayerUuids.clear();
         wool.submittedPlayerUuid = null;
-        game.setDirty();
         
+        game.setDirty();
+        NeoForge.EVENT_BUS.post(new RftwWoolEvent.Disabled(this.game, this, wool.color));
         return true;
     }
     
@@ -209,7 +217,9 @@ public final class WoolMonument {
         
         wool.state = WoolState.AVAILABLE;
         wool.unlockedPlayerUuid = playerUuid;
+        
         game.setDirty();
+        NeoForge.EVENT_BUS.post(new RftwWoolEvent.Unlocked(this.game, this, wool.color, player));
         return true;
     }
     
@@ -238,7 +248,9 @@ public final class WoolMonument {
                 }
                 
                 wool.state = WoolState.CARRIED;
+                
                 game.setDirty();
+                NeoForge.EVENT_BUS.post(new RftwWoolEvent.PickedUp(this.game, this, wool.color, player));
                 return true;
             }
             default -> throw new IllegalStateException();
@@ -266,7 +278,9 @@ public final class WoolMonument {
         }
         
         wool.carryingPlayerUuids.add(toPlayerUuid);
+        
         game.setDirty();
+        NeoForge.EVENT_BUS.post(new RftwWoolEvent.Transferred(this.game, this, wool.color, toPlayer, fromPlayer));
         return true;
     }
     
@@ -274,19 +288,18 @@ public final class WoolMonument {
      * @throws IllegalArgumentException if color is not recognized
      */
     public boolean drop(@NotNull DyeColor color, @NotNull ServerPlayer player) {
-        var playerUuid = player.getUUID();
         var wool = getWool(color);
         
-        return drop(wool, playerUuid);
+        return drop(wool, player);
     }
     
     public boolean dropAll(@NotNull ServerPlayer player) {
-        var playerUuid = player.getUUID();
-        
-        return wools.stream().map(w -> drop(w, playerUuid)).reduce(false, Boolean::logicalOr);
+        return wools.stream().map(w -> drop(w, player)).reduce(false, Boolean::logicalOr);
     }
     
-    private boolean drop(@NotNull Wool wool, @NotNull UUID playerUuid) {
+    private boolean drop(@NotNull Wool wool, @NotNull ServerPlayer player) {
+        var playerUuid = player.getUUID();
+        
         switch (wool.state) {
             case DISABLED, LOCKED, SUBMITTED -> {
                 return false;
@@ -299,7 +312,11 @@ public final class WoolMonument {
                 if (wool.carryingPlayerUuids.isEmpty()) {
                     wool.state = this.game.options().woolRule().mode().stateOnNoCarriers;
                 }
+                
                 game.setDirty();
+                NeoForge.EVENT_BUS.post(new RftwWoolEvent.Dropped(this.game, this, wool.color, player));
+                if (wool.state == WoolState.AVAILABLE)
+                    NeoForge.EVENT_BUS.post(new RftwWoolEvent.Respawned(this.game, this, wool.color));
                 return true;
             }
             default -> throw new IllegalStateException();
@@ -322,7 +339,9 @@ public final class WoolMonument {
             case CARRIED, DROPPED -> {
                 wool.carryingPlayerUuids.clear();
                 wool.state = WoolState.AVAILABLE;
+                
                 game.setDirty();
+                NeoForge.EVENT_BUS.post(new RftwWoolEvent.Respawned(this.game, this, wool.color));
                 return true;
             }
             default -> throw new IllegalStateException();
@@ -344,7 +363,9 @@ public final class WoolMonument {
                 wool.state = WoolState.SUBMITTED;
                 wool.carryingPlayerUuids.clear();
                 wool.submittedPlayerUuid = playerUuid;
+                
                 game.setDirty();
+                NeoForge.EVENT_BUS.post(new RftwWoolEvent.Submitted(this.game, this, wool.color, player));
                 return true;
             }
             default -> throw new IllegalStateException();

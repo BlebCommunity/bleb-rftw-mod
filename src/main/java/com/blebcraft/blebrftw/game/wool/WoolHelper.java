@@ -32,10 +32,12 @@ public class WoolHelper {
             .put(DyeColor.BLACK, Blocks.BLACK_WOOL)
             .build();
     
-    @Nullable
+    @NotNull
     @Contract(pure = true)
     public static Block getWoolBlock(@NotNull DyeColor color) {
-        return colorToWool.get(color);
+        var result = colorToWool.get(color);
+        if (result == null) throw new IllegalArgumentException("Unexpected dye color " + color);
+        return result;
     }
     
     @Nullable
