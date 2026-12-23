@@ -462,23 +462,23 @@ public final class WoolMonument {
     /**
      * State machine:
      * <ul>
-     *   <li>{@link WoolState#DISABLED} --enable--> {@link WoolState#LOCKED} (fires Enabled)</li>
-     *   <li>Any non-{@link WoolState#DISABLED} state --disable--> {@link WoolState#DISABLED} (fires Disabled)</li>
-     *   <li>{@link WoolState#LOCKED} --unlock--> {@link WoolState#AVAILABLE} (fires Unlocked)</li>
+     *   <li>{@link #DISABLED} --enable--> {@link #LOCKED} (fires Enabled)</li>
+     *   <li>Any non-{@link #DISABLED} state --disable--> {@link #DISABLED} (fires Disabled)</li>
+     *   <li>{@link #LOCKED} --unlock--> {@link #AVAILABLE} (fires Unlocked)</li>
      *
-     *   <li>{@link WoolState#AVAILABLE}/{@link WoolState#DROPPED} --pickup--> {@link WoolState#CARRIED} (fires PickedUp when not already carrier)</li>
-     *   <li>{@link WoolState#CARRIED} --pickup (not singleCarrier)--> {@link WoolState#CARRIED} (fires PickedUp when not already carrier)</li>
-     *   <li>{@link WoolState#CARRIED} --pickup (singleCarrier, is carrier)--> {@link WoolState#CARRIED}</li>
+     *   <li>{@link #AVAILABLE}/{@link #DROPPED} --pickup--> {@link #CARRIED} (fires PickedUp when not already carrier)</li>
+     *   <li>{@link #CARRIED} --pickup (not singleCarrier)--> {@link #CARRIED} (fires PickedUp when not already carrier)</li>
+     *   <li>{@link #CARRIED} --pickup (singleCarrier, is carrier)--> {@link #CARRIED}</li>
      *
-     *   <li>{@link WoolState#CARRIED} --transfer--> {@link WoolState#CARRIED} (fires Transferred when players are different)</li>
+     *   <li>{@link #CARRIED} --transfer--> {@link #CARRIED} (fires Transferred when players are different)</li>
      *
-     *   <li>{@link WoolState#CARRIED} --drop (carriers remain)--> {@link WoolState#CARRIED} (fires Dropped)</li>
-     *   <li>{@link WoolState#CARRIED} --drop (none remain, not hasDroppedState)--> {@link WoolState#AVAILABLE} (fires Dropped and Respawned)</li>
-     *   <li>{@link WoolState#CARRIED} --drop (none remain, hasDroppedState)--> {@link WoolState#DROPPED} (fires Dropped)</li>
-     *   <li>{@link WoolState#CARRIED}/{@link WoolState#DROPPED} --respawn--> {@link WoolState#AVAILABLE} (fires Respawned)</li>
-     *   <li>{@link WoolState#AVAILABLE} --respawn--> {@link WoolState#AVAILABLE}</li>
+     *   <li>{@link #CARRIED} --drop (carriers remain)--> {@link #CARRIED} (fires Dropped)</li>
+     *   <li>{@link #CARRIED} --drop (none remain, not hasDroppedState)--> {@link #AVAILABLE} (fires Dropped and Respawned)</li>
+     *   <li>{@link #CARRIED} --drop (none remain, hasDroppedState)--> {@link #DROPPED} (fires Dropped)</li>
+     *   <li>{@link #CARRIED}/{@link #DROPPED} --respawn--> {@link #AVAILABLE} (fires Respawned)</li>
+     *   <li>{@link #AVAILABLE} --respawn--> {@link #AVAILABLE}</li>
      *
-     *   <li>{@link WoolState#AVAILABLE}/{@link WoolState#CARRIED}/{@link WoolState#DROPPED} --submit--> {@link WoolState#SUBMITTED} (fires Submitted)</li>
+     *   <li>{@link #AVAILABLE}/{@link #CARRIED}/{@link #DROPPED} --submit--> {@link #SUBMITTED} (fires Submitted)</li>
      * </ul>
      *
      * Listed operations (including no-op state changes) return true; unlisted operations return false.
