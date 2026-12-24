@@ -2,6 +2,7 @@ package com.blebcraft.blebrftw.game;
 
 import com.blebcraft.blebrftw.BlebRFTW;
 import com.blebcraft.blebrftw.game.wool.WoolRule;
+import com.blebcraft.blebrftw.payloads.GameStateMessage;
 import com.google.common.base.Preconditions;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -64,6 +65,8 @@ public final class GameManager extends SavedData {
         }
         
         this.game = new RftwGame(this, options);
+        GameStateMessage.broadcast(LogicalServer.getInstance().getServer(), this.game);
+
         this.setDirty();
         
         return this.game;
@@ -78,6 +81,9 @@ public final class GameManager extends SavedData {
         }
         
         this.game = null;
+
+        GameStateMessage.broadcast(LogicalServer.getInstance().getServer(), null);
+
         this.setDirty();
     }
     
@@ -89,7 +95,11 @@ public final class GameManager extends SavedData {
     public boolean gameExists() {
         return this.game != null;
     }
-    
+
+    public void handleSetGameState(){
+
+    }
+
     // NBT
     
     @NotNull
