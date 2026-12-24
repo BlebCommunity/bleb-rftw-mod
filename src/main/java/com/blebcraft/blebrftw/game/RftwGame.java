@@ -1,6 +1,7 @@
 package com.blebcraft.blebrftw.game;
 
 import com.blebcraft.blebrftw.game.wool.WoolMonument;
+import com.blebcraft.blebrftw.payloads.GameStateMessage;
 import com.google.common.base.Preconditions;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -64,6 +65,9 @@ public final class RftwGame {
         }
         
         this.state = nextState;
+
+        GameStateMessage.broadcast(LogicalServer.getInstance().getServer(), this);
+
         this.setDirty();
         return true;
     }
